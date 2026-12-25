@@ -119,7 +119,8 @@ public:
 	// --- BEGIN USER VARIABLES AND FUNCTIONS -------------------------------------- //
 	//	   Add your variables and methods here
 
-	float m_a0Coeff = 0.0f; //i dont care if the book says not to share these between channels gonna try it anyway 
+	float m_volDB = 0.0f;
+	float m_a0Coeff = 1.0f; //i dont care if the book says not to share these between channels gonna try it anyway 
 	float m_DelayBufL[1] = { 0.0f };
 	float m_DelayBufR[1] = { 0.0f };
 	
@@ -136,6 +137,7 @@ private:
 	// --- Continuous Plugin Variables 
 	float m_volume = 0.f;
 	float m_a1Coeff = 0.f;
+
 
 	// **--0x1A7F--**
     // --- end member variables

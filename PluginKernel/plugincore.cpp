@@ -12,6 +12,9 @@
 // -----------------------------------------------------------------------------
 #include "plugincore.h"
 #include "plugindescription.h"
+
+#include <windows.h>
+#include <cstdio>
 #pragma warning (disable : 4244)
 
 /**
@@ -173,10 +176,11 @@ bool PluginCore::processAudioFrame(ProcessFrameInfo& processFrameInfo)
        processFrameInfo.channelIOConfig.outputChannelFormat == kCFMono)
     {
 		// --- pass through code: change this with your signal processing
-       // simple volume slider -- processFrameInfo.audioOutputFrame[0] = m_volume * processFrameInfo.audioInputFrame[0];
+       // simple volume slider -- processFrameInfo.audioOutputFrame[0] = m_volDB * processFrameInfo.audioInputFrame[0];
 
 		//HPF
-		processFrameInfo.audioOutputFrame[0] = (m_a0Coeff * processFrameInfo.audioInputFrame[0]) + (m_a1Coeff * m_DelayBufL[0]);
+		float hpf = (m_a0Coeff * processFrameInfo.audioInputFrame[0]) + (m_a1Coeff * m_DelayBufL[0]);
+		processFrameInfo.audioOutputFrame[0] = hpf * m_volDB;
 
 		m_DelayBufL[0] = processFrameInfo.audioInputFrame[0];
         return true; /// processed
@@ -187,8 +191,10 @@ bool PluginCore::processAudioFrame(ProcessFrameInfo& processFrameInfo)
        processFrameInfo.channelIOConfig.outputChannelFormat == kCFStereo)
     {
 		// --- pass through code: change this with your signal processing
-		processFrameInfo.audioOutputFrame[0] = (m_a0Coeff * processFrameInfo.audioInputFrame[0]) + (m_a1Coeff * m_DelayBufL[0]);
-		processFrameInfo.audioOutputFrame[1] = (m_a0Coeff * processFrameInfo.audioInputFrame[1]) + (m_a1Coeff * m_DelayBufR[0]);
+		float hpf_l = (m_a0Coeff * processFrameInfo.audioInputFrame[0]) + (m_a1Coeff * m_DelayBufL[0]);
+		float hpf_r = (m_a0Coeff * processFrameInfo.audioInputFrame[1]) + (m_a1Coeff * m_DelayBufR[0]);
+		processFrameInfo.audioOutputFrame[0] = hpf_l * m_volDB;
+		processFrameInfo.audioOutputFrame[1] = hpf_r * m_volDB;
 
 		m_DelayBufL[0] = processFrameInfo.audioInputFrame[0];
 		m_DelayBufR[0] = processFrameInfo.audioInputFrame[1];
@@ -201,11 +207,10 @@ bool PluginCore::processAudioFrame(ProcessFrameInfo& processFrameInfo)
        processFrameInfo.channelIOConfig.outputChannelFormat == kCFStereo)
     {
 		// --- pass through code: change this with your signal processing
-		processFrameInfo.audioOutputFrame[0] = (m_a0Coeff * processFrameInfo.audioInputFrame[0]) + (m_a1Coeff * m_DelayBufL[0]);
-		processFrameInfo.audioOutputFrame[1] = (m_a0Coeff * processFrameInfo.audioInputFrame[1]) + (m_a1Coeff * m_DelayBufR[0]);
-
-		m_DelayBufL[0] = processFrameInfo.audioInputFrame[0];
-		m_DelayBufR[0] = processFrameInfo.audioInputFrame[1];
+		float hpf_l = (m_a0Coeff * processFrameInfo.audioInputFrame[0]) + (m_a1Coeff * m_DelayBufL[0]);
+		float hpf_r = (m_a0Coeff * processFrameInfo.audioInputFrame[1]) + (m_a1Coeff * m_DelayBufR[0]);
+		processFrameInfo.audioOutputFrame[0] = hpf_l * m_volDB;
+		processFrameInfo.audioOutputFrame[1] = hpf_r * m_volDB;
 
         return true; /// processed
     }
@@ -524,6 +529,11 @@ bool PluginCore::guiParameterChanged(int32_t controlID, double actualValue)
 			m_a0Coeff = m_a1Coeff - 1.0f;
 			return true; // handled
 		}
+		case controlID::m_volume:
+		{
+			m_volDB = pow(10.0f, m_volume / 20.f);
+			return true;
+		}
 
 		default:
 			break;
@@ -653,7 +663,7 @@ bool PluginCore::initPluginParameters()
 	PluginParameter* piParam = nullptr;
 
 	// --- continuous control: Volume
-	piParam = new PluginParameter(controlID::m_volume, "Volume", "Units", controlVariableType::kFloat, 0.000000, 1.000000, 0.750000, taper::kLinearTaper);
+	piParam = new PluginParameter(controlID::m_volume, "Volume", "db", controlVariableType::kFloat, -96.000000, 0.000000, -6.000000, taper::kLinearTaper);
 	piParam->setParameterSmoothing(false);
 	piParam->setSmoothingTimeMsec(100.00);
 	piParam->setBoundVariable(&m_volume, boundVariableType::kFloat);
@@ -715,7 +725,7 @@ bool PluginCore::initPluginPresets()
 	// --- Preset: Factory Preset
 	preset = new PresetInfo(index++, "Factory Preset");
 	initPresetParameters(preset->presetParameters);
-	setPresetParameter(preset->presetParameters, controlID::m_volume, 0.750000);
+	setPresetParameter(preset->presetParameters, controlID::m_volume, 0.000000);
 	setPresetParameter(preset->presetParameters, controlID::m_a1Coeff, 0.300000);
 	addPreset(preset);
 
